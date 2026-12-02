@@ -18,7 +18,7 @@ By default it calls **AG7JC**. Settings can point it at any station running merc
 
 ## What you need
 
-- **Mercury** running on this computer, set up with your radio's audio and PTT. That's all HF Contact talks to: you **don't** need mercury-connector or anything else on your side. HF Contact doesn't start Mercury for you, so start it first. **Use Mercury 1.9.20 or newer**, like the station you're calling: 1.9.20 and later all connect to each other, but not to anything older (an older station hears the calls and never connects). AG7JC keeps up with the latest release.
+- **Mercury** running on this computer, set up with your radio's audio and PTT. That's all HF Contact talks to: you **don't** need mercury-connector or anything else on your side. HF Contact doesn't start Mercury for you, so start it first. **Use a Mercury that connects to the station you're calling.** Since 1.9.25 there are two groups that don't connect to each other: 1.9.25 and 1.9.26, and 1.9.20 to 1.9.24 (anything older connects to neither). AG7JC runs **1.9.26**, so use 1.9.25 or newer. The app checks this for you before you call.
 - **Nothing else using Mercury.** It serves one program at a time, and since 1.9.24 it turns the rest away. Close Winlink Express or Pat first, and stop mercury-connector (in [OffGrid Comms](https://github.com/Saltyhaus/offgrid-comms), press **Pause mail**: Mercury and the radio stay on). If Mercury turns HF Contact away, the app says which program has it (on Linux, for programs you started; on Windows it lists the usual ones).
 - **Your radio on the station's frequency.** For AG7JC, that's **14.105 MHz USB (dial)**.
 
@@ -49,7 +49,7 @@ To put it in your app menu with its icon: `./install.sh` (undo with `./install.s
 ## Use
 
 1. Check the light under **Calling**. It shows whether the station is on the air right now, from the same live feed as its website. The feed only counts for the station it names, so calling someone else never shows AG7JC's light. With no internet, or for a station without a feed, it just says so, and you can still call.
-   Under it, the app compares your Mercury with the station's: green if they connect (the same version, or both 1.9.20 or newer), orange if they don't. It asks the Mercury that's running on this computer, so start Mercury first. With no internet there's no comparison, and you can still call.
+   Under it, the app compares your Mercury with the station's: green if they connect, orange if they don't. Mercury versions connect only within their group: **1.9.25 and 1.9.26** connect to each other, **1.9.20 to 1.9.24** to each other, and the two groups don't connect (since 1.9.25 the refusal is logged; before, the calls were simply never answered). AG7JC runs 1.9.26, so you need 1.9.25 or newer to reach it. A version newer than the app knows shows as "not known yet": check Mercury's release notes. It asks the Mercury that's running on this computer, so start Mercury first. With no internet there's no comparison, and you can still call.
 2. Enter your callsign. Grid and name are optional.
 3. **Echo test**: it calls, sends a ping, shows the station's report on you, and hangs up.
 4. **Send message**: same, with your text.

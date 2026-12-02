@@ -179,8 +179,10 @@ class Updates(unittest.TestCase):
 class Reminder(unittest.TestCase):
     def test_reminder(self):
         from hf_contact.mercury_version import reminder
-        self.assertEqual(reminder(("ok", "1.9.21"), "K1ABC"), "Your Mercury is 1.9.21. K1ABC needs 1.9.20 or newer to connect.")
-        self.assertIn("older than 1.9.20", reminder(("ok", "1.9.13"), "K1ABC"))
+        self.assertEqual(reminder(("ok", "1.9.21"), "K1ABC"),
+                         "Your Mercury is 1.9.21. It connects only to 1.9.20 to 1.9.24: check K1ABC runs one of those.")
+        self.assertIn("1.9.25 or 1.9.26", reminder(("ok", "1.9.26"), "K1ABC"))
+        self.assertIn("same version", reminder(("ok", "1.9.13"), "K1ABC"))
         self.assertIn("compatible Mercury versions", reminder(("not-running", None), "K1ABC"))
 
 

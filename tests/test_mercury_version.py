@@ -73,31 +73,50 @@ class Compare(unittest.TestCase):
             self.assertIsNone(mv.station_version(bad), repr(bad))
 
     def test_compatible(self):
+        # Mercury's own table (1.9.26 release notes): groups connect within themselves only
         self.assertTrue(mv.compatible("1.9.21", "1.9.22"))
+        self.assertTrue(mv.compatible("1.9.20", "1.9.24"))
+        self.assertTrue(mv.compatible("1.9.25", "1.9.26"))
         self.assertTrue(mv.compatible("1.9.13", "1.9.13"))
+        self.assertFalse(mv.compatible("1.9.24", "1.9.26"))        # the 1.9.25 break
+        self.assertFalse(mv.compatible("1.9.26", "1.9.20"))
         self.assertFalse(mv.compatible("1.9.19", "1.9.20"))
         self.assertFalse(mv.compatible("1.9.22", "1.9.13"))
-        self.assertIsNone(mv.compatible("1.9.18", "1.9.19"))
+        self.assertFalse(mv.compatible("1.9.18", "1.9.19"))
+        self.assertIsNone(mv.compatible("1.9.13", "1.9.17"))        # before the carousel: only an exact match
+        self.assertIsNone(mv.compatible("1.9.27", "1.9.26"))        # newer than the table: can't say
+        self.assertIsNone(mv.compatible("1.10.0", "1.9.22"))
         self.assertIsNone(mv.compatible("1.9.21", "junk"))
 
     def test_messages(self):
         self.assertIsNone(mv.compare(("ok", "1.9.21"), None))                     # no internet: say nothing
-        self.assertEqual(mv.compare(("ok", "1.9.21"), "1.9.21", "AG7JC"),
-                         ("match", "Mercury 1.9.21 \u2713 same as AG7JC"))
-        kind, text = mv.compare(("ok", "1.9.13"), "1.9.21", "AG7JC")
+        self.assertEqual(mv.compare(("ok", "1.9.26"), "1.9.26", "AG7JC"),
+                         ("match", "Mercury 1.9.26 \u2713 same as AG7JC"))
+        self.assertEqual(mv.compare(("ok", "1.9.25"), "1.9.26", "AG7JC"),
+                         ("match", "Mercury 1.9.25 \u2713 connects to AG7JC's 1.9.26"))
+        # the one Zero Retries readers will hit: 1.9.20-1.9.24 calling a 1.9.26 station
+        kind, text = mv.compare(("ok", "1.9.24"), "1.9.26", "AG7JC")
         self.assertEqual(kind, "mismatch")
-        self.assertIn("You have Mercury 1.9.13; AG7JC runs 1.9.21", text)
-        self.assertEqual(mv.compare(("old", None), "1.9.21", "AG7JC")[0], "mismatch")
-        self.assertIn("Install 1.9.21 or newer", text)
-        # 1.9.20 and later all connect to each other (Mercury 1.9.22 release notes)
-        self.assertEqual(mv.compare(("ok", "1.9.22"), "1.9.21", "AG7JC"),
-                         ("match", "Mercury 1.9.22 \u2713 connects to AG7JC's 1.9.21"))
-        self.assertEqual(mv.compare(("ok", "1.9.20"), "1.9.22", "AG7JC")[0], "match")
-        self.assertEqual(mv.compare(("ok", "1.10.0"), "1.9.22", "AG7JC")[0], "match")
-        self.assertEqual(mv.compare(("ok", "1.9.19"), "1.9.22", "AG7JC")[0], "mismatch")
+        self.assertIn("You have Mercury 1.9.24; AG7JC runs 1.9.26. These don't connect.", text)
+        self.assertIn("Install 1.9.25 or 1.9.26", text)
+        kind, text = mv.compare(("ok", "1.9.26"), "1.9.22", "AG7JC")
+        self.assertEqual(kind, "mismatch")
+        self.assertIn("older Mercury", text)
+        self.assertEqual(mv.compare(("ok", "1.9.22"), "1.9.21", "AG7JC")[0], "match")
+        self.assertEqual(mv.compare(("ok", "1.9.13"), "1.9.21", "AG7JC")[0], "mismatch")
+        self.assertEqual(mv.compare(("ok", "1.9.27"), "1.9.26", "AG7JC")[0], "info")       # can't say
+        kind, text = mv.compare(("old", None), "1.9.26", "AG7JC")
+        self.assertEqual(kind, "mismatch")
+        self.assertIn("1.9.25 or 1.9.26", text)
         self.assertIn("often don't connect", mv.compare(("ok", "1.9.13"), "1.9.17", "AG7JC")[1])
         self.assertEqual(mv.compare(("not-running", None), "1.9.21", "AG7JC")[0], "info")
         self.assertEqual(mv.compare(("unknown", None), "1.9.21", "AG7JC")[0], "info")
+
+    def test_group_text(self):
+        self.assertEqual(mv.group_text("1.9.26"), "1.9.25 or 1.9.26")
+        self.assertEqual(mv.group_text("1.9.22"), "1.9.20 to 1.9.24")
+        self.assertEqual(mv.group_text("1.9.19"), "1.9.19")
+        self.assertIsNone(mv.group_text("1.9.27"))
 
 
 if __name__ == "__main__":

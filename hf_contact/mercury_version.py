@@ -100,12 +100,21 @@ def station_version(doc):
     return v if isinstance(v, str) and PLAIN_RE.fullmatch(v) else None
 
 
-# Which versions connect to each other, from Mercury's release notes:
-# 1.9.20 and later ("2.0" architecture) all connect to each other, and to
-# nothing older. Below that, versions that differ often don't connect (1.9.13
-# and 1.9.21 don't; 1.9.18 and 1.9.19 didn't), so only an exact match is safe.
-COMPAT_FROM = (1, 9, 20)
-RULE = "Mercury 1.9.20 and newer all connect to each other; older versions don't connect to them."
+# Which versions connect to each other, from Mercury's own table (README and
+# docs/RELEASE-1.9.26.md): each group connects within itself and to nothing
+# else, and the refusal is logged. Since 1.9.25 there are two current groups.
+# A version newer than this table: can't say (each release's notes say which
+# versions it connects to). The oldest group gets an exact match only: versions
+# before the carousel that differ often didn't connect in practice.
+GROUPS = [((1, 9, 25), (1, 9, 26)),
+          ((1, 9, 20), (1, 9, 24)),
+          ((1, 9, 19), (1, 9, 19)),
+          ((1, 9, 18), (1, 9, 18)),
+          ((0, 0, 0), (1, 9, 17))]
+OLDEST = len(GROUPS) - 1
+COMPAT_FROM = GROUPS[0][0]            # the newest group's first version
+RULE = ("Mercury versions connect only within their group: 1.9.25-1.9.26, or 1.9.20-1.9.24 "
+        "(and older ones mostly only to the same version).")
 
 
 def parse(v):
@@ -113,20 +122,44 @@ def parse(v):
     return tuple(int(x) for x in v.split(".")) if m else None
 
 
+def group(v):
+    """Index into GROUPS, or None (newer than the table, or not a version)."""
+    t = parse(v) if isinstance(v, str) else v
+    if not t:
+        return None
+    for i, (lo, hi) in enumerate(GROUPS):
+        if lo <= t <= hi:
+            return i
+    return None
+
+
+def group_text(v):
+    """'1.9.25 or 1.9.26' -- the versions v connects to -- or None."""
+    g = group(v)
+    if g is None:
+        return None
+    lo, hi = (".".join(map(str, x)) for x in GROUPS[g])
+    if g == OLDEST:
+        return f"the same version ({v})"
+    if lo == hi:
+        return lo
+    return f"{lo} to {hi}" if GROUPS[g][1][2] - GROUPS[g][0][2] > 1 else f"{lo} or {hi}"
+
+
 def compatible(a, b):
-    """True (they connect), False (they don't), or None (can't say: two
-    different versions older than 1.9.20)."""
+    """True (they connect), False (they don't), or None (can't say: a version
+    newer than the table, or two different ones from before the carousel)."""
     ta, tb = parse(a), parse(b)
     if not ta or not tb:
         return None
     if ta == tb:
         return True
-    new_a, new_b = ta >= COMPAT_FROM, tb >= COMPAT_FROM
-    if new_a and new_b:
-        return True
-    if new_a != new_b:
-        return False
-    return None
+    ga, gb = group(ta), group(tb)
+    if ga is None or gb is None:
+        return None
+    if ga == gb:
+        return None if ga == OLDEST else True
+    return False
 
 
 def compare(local, station, call="The station"):
@@ -142,16 +175,22 @@ def compare(local, station, call="The station"):
         if ok:
             return "match", f"Mercury {mine} \u2713 connects to {call}'s {station}"
         if ok is False:
-            newer = station if parse(station) > parse(mine) else mine
-            return "mismatch", (f"You have Mercury {mine}; {call} runs {station}. These don't connect: "
-                                f"{RULE} Install {newer} or newer.")
+            if parse(station) > parse(mine):
+                fix = f"Install {group_text(station)}."
+            else:
+                fix = f"{call} runs an older Mercury: yours connects to {group_text(mine)} only."
+            return "mismatch", f"You have Mercury {mine}; {call} runs {station}. These don't connect. {fix}"
+        if group(mine) is None or group(station) is None:
+            return "info", (f"You have Mercury {mine}; {call} runs {station}. Whether they connect isn't known "
+                            f"here yet -- Mercury's release notes say which versions each one connects to.")
         return "mismatch", (f"You have Mercury {mine}; {call} runs {station}. Older versions that differ "
                             f"often don't connect: install {station} to be sure.")
     if state == "old":
         # older than 1.9.21 (it doesn't report a version)
-        if parse(station) and parse(station) >= COMPAT_FROM:
+        need = group_text(station)
+        if group(station) is not None and group(station) < OLDEST - 2:
             return "mismatch", (f"Your Mercury is older than 1.9.21 (it doesn't report a version); {call} runs "
-                                f"{station}. Only 1.9.20 of those connects: install {station} or newer.")
+                                f"{station}, which connects to {need} only: install one of those.")
         return "mismatch", (f"Your Mercury is older than 1.9.21 (it doesn't report a version); {call} runs "
                             f"{station}. Older versions that differ often don't connect.")
     if state == "not-running":
@@ -163,11 +202,14 @@ def reminder(local, call="the station"):
     """For a station that doesn't publish its version: what we know about
     ours, and the rule that matters."""
     state, mine = local
-    if state == "ok" and parse(mine) >= COMPAT_FROM:
-        return f"Your Mercury is {mine}. {call} needs 1.9.20 or newer to connect."
     if state == "ok":
-        return (f"Your Mercury is {mine}, older than 1.9.20: it only connects to stations on the same version. "
-                f"Most now run 1.9.20 or newer.")
+        g = group(mine)
+        if g is None:
+            return f"Your Mercury is {mine}. Make sure {call} runs a version that connects to it."
+        if g == OLDEST:
+            return (f"Your Mercury is {mine}, from before 1.9.18: it only connects to stations on the same "
+                    f"version. Most now run 1.9.20 or newer.")
+        return f"Your Mercury is {mine}. It connects only to {group_text(mine)}: check {call} runs one of those."
     if state == "old":
         return f"Your Mercury is older than 1.9.21. {RULE}"
     return f"Make sure you and {call} run compatible Mercury versions: {RULE}"
