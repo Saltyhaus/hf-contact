@@ -27,14 +27,14 @@ class _H(http.server.BaseHTTPRequestHandler):
         now = int(time.time())
         updated = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 30))
         body = _json.dumps({"callsign": "AG7JC", "status": "listening", "freq_mhz": 14.105,
-                            "mercury_version": "1.9.26", "updated": updated}).encode()
+                            "mercury_version": "1.9.27", "updated": updated}).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
         self.wfile.write(body)
     def log_message(self, *a): pass
 _srv = http.server.HTTPServer(("127.0.0.1", 18799), _H)
 _th.Thread(target=_srv.serve_forever, daemon=True).start()
 
-appmod.mv.local_version = lambda *a: ("ok", "1.9.26")      # as if Mercury 1.9.26 were running here
+appmod.mv.local_version = lambda *a: ("ok", "1.9.27")      # as if Mercury 1.9.27 were running here
 W, H = (int(x) for x in os.environ.get("SIZE", "560x860").split("x"))
 root = tk.Tk(className="hf-contact")
 a = appmod.App(root)
