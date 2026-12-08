@@ -243,6 +243,11 @@ class EchoService:
                     else:
                         self.linked_with = caller
                         say("svc-linked", caller)
+                elif kind == "encrypted" and val and link and not link["ending"]:
+                    # never answer over an encrypted link (amateur traffic is plain text)
+                    say("svc-refused-encrypted", link["call"])
+                    link["ending"] = True
+                    tnc.hang_up()
                 elif kind == "snr" and link:
                     link["snr"] = val
                 elif kind == "bitrate" and link:
@@ -291,6 +296,8 @@ class EchoService:
             tnc.close()
 
     def _frame(self, tnc, link, name, payload):
+        if tnc.link_encrypted:
+            return
         base = name.replace("\\", "/").rsplit("/", 1)[-1]
         if base[:4].lower() == "echo":
             if link["echoes"] >= self.max_echoes:

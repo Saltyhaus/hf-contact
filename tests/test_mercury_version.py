@@ -84,7 +84,9 @@ class Compare(unittest.TestCase):
         self.assertFalse(mv.compatible("1.9.22", "1.9.13"))
         self.assertFalse(mv.compatible("1.9.18", "1.9.19"))
         self.assertIsNone(mv.compatible("1.9.13", "1.9.17"))        # before the carousel: only an exact match
-        self.assertIsNone(mv.compatible("1.9.27", "1.9.26"))        # newer than the table: can't say
+        self.assertTrue(mv.compatible("1.9.27", "1.9.27"))
+        self.assertFalse(mv.compatible("1.9.27", "1.9.26"))        # 1.9.27 connects only to 1.9.27
+        self.assertIsNone(mv.compatible("1.9.28", "1.9.27"))        # newer than the table: can't say
         self.assertIsNone(mv.compatible("1.10.0", "1.9.22"))
         self.assertIsNone(mv.compatible("1.9.21", "junk"))
 
@@ -104,7 +106,14 @@ class Compare(unittest.TestCase):
         self.assertIn("older Mercury", text)
         self.assertEqual(mv.compare(("ok", "1.9.22"), "1.9.21", "AG7JC")[0], "match")
         self.assertEqual(mv.compare(("ok", "1.9.13"), "1.9.21", "AG7JC")[0], "mismatch")
-        self.assertEqual(mv.compare(("ok", "1.9.27"), "1.9.26", "AG7JC")[0], "info")       # can't say
+        # 1.9.27 connects only to 1.9.27, both ways
+        kind, text = mv.compare(("ok", "1.9.27"), "1.9.26", "AG7JC")
+        self.assertEqual(kind, "mismatch")
+        self.assertIn("older Mercury: yours connects to 1.9.27 only", text)
+        kind, text = mv.compare(("ok", "1.9.26"), "1.9.27", "AG7JC")
+        self.assertEqual(kind, "mismatch")
+        self.assertIn("Install 1.9.27.", text)
+        self.assertEqual(mv.compare(("ok", "1.9.28"), "1.9.27", "AG7JC")[0], "info")       # can't say
         kind, text = mv.compare(("old", None), "1.9.26", "AG7JC")
         self.assertEqual(kind, "mismatch")
         self.assertIn("1.9.25 or 1.9.26", text)
@@ -116,7 +125,8 @@ class Compare(unittest.TestCase):
         self.assertEqual(mv.group_text("1.9.26"), "1.9.25 or 1.9.26")
         self.assertEqual(mv.group_text("1.9.22"), "1.9.20 to 1.9.24")
         self.assertEqual(mv.group_text("1.9.19"), "1.9.19")
-        self.assertIsNone(mv.group_text("1.9.27"))
+        self.assertEqual(mv.group_text("1.9.27"), "1.9.27")
+        self.assertIsNone(mv.group_text("1.9.28"))
 
 
 if __name__ == "__main__":

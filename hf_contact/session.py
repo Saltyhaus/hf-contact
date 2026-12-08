@@ -24,6 +24,11 @@ FAR_AWAY = ("Check the frequency. Over long distances HF depends on the band and
 MAX_MESSAGE = 2000          # the station accepts 4 KB; leave room for the signature
 
 
+ENCRYPTED = ("Mercury set up an encrypted link, so HF Contact hung up: amateur radio traffic has to be "
+             "plain text anyone can read. In mercury.ini set [crypto] mode = off (or optional) and restart "
+             "Mercury.")
+
+
 def valid_call(call):
     return bool(CALL_RE.match((call or "").strip().upper()))
 
@@ -123,6 +128,11 @@ def run_session(cfg, echo=False, message=None, progress=lambda kind, text: None,
                 r.error = val
                 return r
 
+        if not tnc.link_clear():
+            # never send over an encrypted link: amateur traffic is plain text
+            tnc.hang_up()
+            r.error = ENCRYPTED
+            return r
         r.linked = True
         say("linked", f"Linked with {target}")
         sent_any = False
@@ -173,6 +183,9 @@ def run_session(cfg, echo=False, message=None, progress=lambda kind, text: None,
                     body = reply_body(payload)
                     r.replies.append((name, body))
                     say("reply", body)
+            elif kind == "encrypted" and val:
+                r.error = ENCRYPTED
+                break
             elif kind == "disconnected":
                 say("status", f"{target} ended the link.")
                 break

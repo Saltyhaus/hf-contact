@@ -733,6 +733,9 @@ class App:
             self._add_history("service", f"{val} sent a message. Not kept (echo service only); they were told.")
         elif kind == "svc-refused":
             self._add_history("service", f"Hung up on {val}: over {es.LINKS_PER_HOUR} calls this hour.")
+        elif kind == "svc-refused-encrypted":
+            self._add_history("err", f"Hung up on {val}: Mercury made the link encrypted, and amateur "
+                              "traffic has to be plain text. In mercury.ini set [crypto] mode = off.")
         elif kind == "svc-error":
             if self.svc_var.get() and not self.busy:
                 self.svc_retry_at = time.time() + 60

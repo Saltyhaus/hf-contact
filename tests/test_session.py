@@ -83,6 +83,7 @@ class SlowLinkWait(unittest.TestCase):
                 threading.Timer(reply_after, lambda: self.events.put(
                     ("message", ("reply_1.txt", b"type: reply\n\nGot it, 73")))).start()
             def send(self, name, data): pass
+            def link_clear(self): return True
             def hang_up(self): self.connected = False
             def close(self): pass
 

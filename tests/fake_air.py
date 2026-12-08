@@ -14,6 +14,8 @@ import time
 
 
 class Station:
+    encrypt = True                        # [crypto] optional: on until ENCRYPT OFF
+
     def __init__(self, air, port, snr):
         self.air, self.port, self.snr = air, port, snr
         self.mycall = None
@@ -84,6 +86,15 @@ class Station:
             self.send("OK")
         elif line == "VERSION":
             self.send("VERSION 1.9.13-fake")
+        elif line in ("ENCRYPT ON", "ENCRYPT OFF"):
+            # Mercury 1.9.27's [crypto] mode: None = before 1.9.27, "off", "optional", "required"
+            mode = self.air.crypto
+            if mode is None or (mode == "required" and line == "ENCRYPT OFF"):
+                self.send("WRONG")
+            else:
+                self.encrypt = mode == "optional" and line == "ENCRYPT ON"
+                self.send("OK")
+                self.send("ENCRYPTION READY" if self.encrypt else "ENCRYPTION DISABLED")
         elif line.startswith("CONNECT "):
             _, src, dst = line.split()[:3]
             self.air.call(self, src, dst)
@@ -104,12 +115,13 @@ class Station:
 
 
 class FakeAir:
-    def __init__(self, port_a, port_b, snr_a=6.2, snr_b=4.0, bitrate=1400, answer=True):
+    def __init__(self, port_a, port_b, snr_a=6.2, snr_b=4.0, bitrate=1400, answer=True, crypto=None):
         self.single_client = True
         self.a = Station(self, port_a, snr_a)   # snr_a: how A hears B
         self.b = Station(self, port_b, snr_b)
         self.bitrate = bitrate
         self.answer = answer
+        self.crypto = crypto
         self.link = None
         self.carried = 0
         self.lock = threading.Lock()
@@ -128,8 +140,14 @@ class FakeAir:
             callee.send("PENDING")
             time.sleep(0.3)
             self.link = (caller, callee)
-            caller.send(f"CONNECTED {src} {dst} 2300")
-            callee.send(f"CONNECTED {src} {dst} 2300")
+            # [crypto] on: the link is encrypted if either end wants it (a simplification)
+            enc = None
+            if self.crypto in ("optional", "required"):
+                enc = self.crypto == "required" or caller.encrypt or callee.encrypt
+            for st in (caller, callee):
+                st.send(f"CONNECTED {src} {dst} 2300")
+                if enc is not None:
+                    st.send("ENCRYPTED LINK" if enc else "UNENCRYPTED LINK")
             for st in (caller, callee):
                 st.send(f"SN {st.snr:.1f}")
                 st.send(f"BITRATE (3) {self.bitrate} BPS")

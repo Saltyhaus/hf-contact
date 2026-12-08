@@ -54,6 +54,11 @@ class MercuryTnc:
         self.connected = False
         self.version = None
         self.link_source = self.link_dest = None   # "CONNECTED <source> <destination> <bw>"
+        # Mercury 1.9.27's optional encryption ([crypto] mode in mercury.ini). We
+        # ask for clear sessions (ENCRYPT OFF) and never carry traffic over an
+        # encrypted link: amateur radio is plain text (Part 97.113).
+        self.crypto = None               # "disabled" / "ready": Mercury's ENCRYPTION ... line
+        self.link_encrypted = None       # True / False after CONNECTED (only with [crypto] on)
         self._stop = threading.Event()
         self._timeout = timeout
 
@@ -84,7 +89,8 @@ class MercuryTnc:
         # same setup mercury-connector uses
         try:
             setup = [f"MYCALL {mycall}"] if mycall else []
-            for cmd in setup + ["LISTEN ON" if listen else "LISTEN OFF", "PUBLIC OFF", "BW2300", "P2P SESSION", "VERSION"]:
+            for cmd in setup + ["LISTEN ON" if listen else "LISTEN OFF", "PUBLIC OFF", "BW2300", "P2P SESSION", "VERSION",
+                                          "ENCRYPT OFF"]:     # before 1.9.27: WRONG, harmless
                 self.command(cmd)
         except TncError:
             self.close()
@@ -121,6 +127,26 @@ class MercuryTnc:
 
     def call(self, mycall, target):
         self.command(f"CONNECT {mycall} {target}")
+
+    def link_clear(self, wait=1.5):
+        """After CONNECTED: False if the link is encrypted, else True. Mercury
+        sends ENCRYPTED / UNENCRYPTED LINK right after CONNECTED, but only when
+        its [crypto] is on, so unless it has said encryption is disabled we
+        wait a moment for that line before anything is sent. Events read
+        while waiting are put back, in order."""
+        if self.link_encrypted is not None or self.crypto == "disabled":
+            return not self.link_encrypted
+        held, end = [], time.time() + wait
+        while self.link_encrypted is None and time.time() < end:
+            try:
+                ev = self.events.get(timeout=0.1)
+            except queue.Empty:
+                continue
+            if ev[0] != "encrypted":
+                held.append(ev)
+        for ev in held:
+            self.events.put(ev)
+        return not self.link_encrypted
 
     def hang_up(self):
         self.command("DISCONNECT")
@@ -161,10 +187,16 @@ class MercuryTnc:
             self.connected = True
             self.link_source = parts[1].upper() if len(parts) > 1 else ""
             self.link_dest = parts[2].upper() if len(parts) > 2 else ""
+            self.link_encrypted = None
             self.events.put(("connected", parts[2] if len(parts) > 2 else ""))
         elif line == "DISCONNECTED":
             self.connected = False
             self.events.put(("disconnected", None))
+        elif line in ("ENCRYPTED LINK", "UNENCRYPTED LINK"):
+            self.link_encrypted = line == "ENCRYPTED LINK"
+            self.events.put(("encrypted", self.link_encrypted))
+        elif line in ("ENCRYPTION READY", "ENCRYPTION DISABLED"):
+            self.crypto = "ready" if line.endswith("READY") else "disabled"
         elif line.startswith("VERSION"):
             self.version = line[len("VERSION"):].strip() or None
         else:
