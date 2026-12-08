@@ -1160,6 +1160,7 @@ class App:
         s = self.store.settings
         sub = self.list_submit or {}
         win = tk.Toplevel(parent or self.root, bg=BG)
+        win.withdraw()                       # shown once it's placed (scroll.open_dialog)
         win.title("List my station")
         win.transient(parent or self.root)
         win.resizable(False, False)
@@ -1273,10 +1274,12 @@ class App:
             ttk.Label(frm, text="The station list hasn't loaded (no internet, or no list URL in Settings), so "
                                 "there's nowhere to send this yet.", style="Dim.TLabel", foreground=ORANGE,
                       wraplength=420, justify="left").grid(row=11, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        scroll.open_dialog(win, parent or self.root)
 
     def _settings(self):
         s = self.store.settings
         win = tk.Toplevel(self.root, bg=BG)
+        win.withdraw()                       # shown once it's sized and placed (scroll.open_dialog)
         win.title("Settings")
         win.transient(self.root)
         area = scroll.ScrollArea(win, bg=BG)
@@ -1445,7 +1448,7 @@ class App:
                      state="readonly").pack(side="left")
         frm.columnconfigure(1, weight=1)
         win.update_idletasks()
-        scroll.fit_to_screen(win, area.body.winfo_reqwidth(), area.needed_height())
+        scroll.open_dialog(win, self.root, area.body.winfo_reqwidth(), area.needed_height())
 
     def _quit(self, ask=True):
         if ask and self.busy and not messagebox.askyesno("HF Contact", "A call is in progress. Hang up and quit?"):
