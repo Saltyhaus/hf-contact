@@ -25,17 +25,20 @@ import http.server, json as _json, threading as _th
 class _H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         now = int(time.time())
-        body = _json.dumps({"callsign": "AG7JC", "status": "listening", "freq_hz": 14105000, "mode": "PKTUSB",
-                            "updated_unix": now - 30, "stale_after": 300, "recent_echoes": []}).encode()
+        updated = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 30))
+        body = _json.dumps({"callsign": "AG7JC", "status": "listening", "freq_mhz": 14.105,
+                            "mercury_version": "1.9.26", "updated": updated}).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
         self.wfile.write(body)
     def log_message(self, *a): pass
 _srv = http.server.HTTPServer(("127.0.0.1", 18799), _H)
 _th.Thread(target=_srv.serve_forever, daemon=True).start()
 
-root = tk.Tk()
-root.geometry("560x860+0+0")
+appmod.mv.local_version = lambda *a: ("ok", "1.9.26")      # as if Mercury 1.9.26 were running here
+W, H = (int(x) for x in os.environ.get("SIZE", "560x860").split("x"))
+root = tk.Tk(className="hf-contact")
 a = appmod.App(root)
+root.geometry(f"{W}x{H}+0+0")          # after the app has fitted itself to the screen
 a.store.settings["port"] = 18710
 a.store.settings["status_url"] = "http://127.0.0.1:18799/station.json"
 root.after(100, a._refresh_live)
@@ -43,7 +46,7 @@ a.call_var.set("k1abc"); a.grid_var.set("fn42"); a.name_var.set("Pat")
 
 def shot(name):
     root.update(); time.sleep(0.3); root.update()
-    subprocess.run(["import", "-window", "root", "-crop", "560x860+0+0", f"{out}/{name}.png"])
+    subprocess.run(["import", "-window", "root", "-crop", f"{W}x{H}+0+0", f"{out}/{name}.png"])
 
 def wait_idle(then, t=0):
     if a.busy and t < 120:

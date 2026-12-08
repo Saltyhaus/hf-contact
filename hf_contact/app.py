@@ -9,6 +9,7 @@ running on this computer with your radio, and nothing else using it
 import json
 import os
 import queue
+import re
 import sys
 import threading
 import time
@@ -30,6 +31,7 @@ from . import echo_service as es
 from . import mercury_version as mv
 from . import scroll
 from . import themes
+from . import fonts
 from . import status as station_status
 from .session import MAX_MESSAGE, compose_message, echo_summary, run_session, valid_call
 
@@ -43,6 +45,10 @@ DEFAULT_STATION = {
 BG = PANEL = FIELD = FG = DIM = TEAL = ORANGE = GREEN = RED = GRAY = ""
 BORDER = BTN = BTN_ACTIVE = BTN_PRESS = GO = GO_ACTIVE = GO_PRESS = GO_FG = ""
 STOP = STOP_ACTIVE = STOP_PRESS = STOP_FG = ""
+# the Console look's screens (themes.py); CONSOLE is True when it's picked
+BEZEL = BEZEL_BORDER = GLASS = GLASS_BORDER = READOUT = SCREEN_FG = INFO = INFO_HI = GHOST = ""
+TAG_BORDER = BTN_EDGE = GO_EDGE = ""
+CONSOLE = False
 
 
 def apply_theme(name):
@@ -54,9 +60,16 @@ def apply_theme(name):
         if k.isupper() and isinstance(v, str):
             g[k] = v
     g["TEAL"], g["ORANGE"] = pal["ACCENT"], pal["WARM"]
+    g["CONSOLE"] = bool(pal.get("console"))
+
+
+def T(text):
+    """Button and caption words: capitals on the Console's hardware buttons."""
+    return text.upper() if CONSOLE else text
 
 
 apply_theme(themes.DEFAULT)
+fonts.load()            # Share Tech Mono for the Console look: before any Tk window reads the fonts
 
 
 
@@ -99,6 +112,33 @@ class Store:
             pass
 
 
+class LitButton(ttk.Frame):
+    """Console's main buttons: a hardware button with a green light along its
+    top edge, dark while it's disabled. Acts like the ttk.Button inside it."""
+
+    def __init__(self, parent, text, command):
+        super().__init__(parent)
+        self.strip = tk.Frame(self, height=3, bg=GREEN)
+        self.strip.pack(fill="x")
+        self.button = ttk.Button(self, text=text, style="HwGo.TButton", command=command)
+        self.button.pack(fill="x")
+
+    def state(self, spec=None):
+        out = self.button.state(spec) if spec is not None else self.button.state()
+        self.strip.configure(bg=GO_EDGE if self.button.instate(["disabled"]) else GREEN)
+        return out
+
+    def instate(self, spec):
+        return self.button.instate(spec)
+
+    def configure(self, **kw):
+        if "text" in kw:
+            kw["text"] = T(kw["text"])
+        return self.button.configure(**kw)
+
+    config = configure
+
+
 class App:
     def __init__(self, root):
         self.root = root
@@ -119,6 +159,7 @@ class App:
         root.title("HF Contact")
         root.configure(bg=BG)
         root.minsize(420, 360)
+        self.mono = fonts.mono(root) if CONSOLE else "TkFixedFont"
         self._style()
         self._build()
         self._size_window()
@@ -179,6 +220,58 @@ class App:
                          ("selectForeground", GO_FG)):
             self.root.option_add(f"*TCombobox*Listbox.{opt}", val)
         st.map("Link.TButton", background=[("active", BTN)])
+        if CONSOLE:
+            self._style_console(st)
+
+    def _style_console(self, st):
+        """Hardware buttons for the main window only (Hw*.TButton): graphite,
+        Share Tech Mono in capitals, a faint top highlight; the main ones
+        green-tinted (their lit top is a strip, see LitButton). Dialogs and
+        Settings keep the plain buttons: settings are forms, not hardware."""
+        m = self.mono
+        hw = dict(font=(m, 11), padding=(14, 7), borderwidth=1)
+        st.configure("Hw.TButton", background=BTN, foreground=FG, bordercolor=BTN_EDGE, lightcolor="#3A3E45",
+                     darkcolor=BTN_PRESS, **hw)
+        st.map("Hw.TButton", background=[("pressed", BTN_PRESS), ("active", BTN_ACTIVE), ("disabled", PANEL)],
+               foreground=[("disabled", GRAY)])
+        st.configure("HwGo.TButton", background=GO, foreground=GO_FG, bordercolor=GO_EDGE, lightcolor=GO_ACTIVE,
+                     darkcolor=GO_PRESS, **hw)
+        st.map("HwGo.TButton", background=[("pressed", GO_PRESS), ("active", GO_ACTIVE), ("disabled", PANEL)],
+               foreground=[("disabled", GRAY)])
+        st.configure("HwStop.TButton", background=STOP, foreground=STOP_FG, bordercolor="#FF8A8E",
+                     lightcolor=STOP_ACTIVE, darkcolor=STOP_PRESS, **hw)
+        st.map("HwStop.TButton", background=[("pressed", STOP_PRESS), ("active", STOP_ACTIVE)])
+        st.configure("HwLink.TButton", background=PANEL, foreground=TEAL, font=(m, 10), padding=(8, 3),
+                     borderwidth=0, focuscolor=PANEL)
+        st.map("HwLink.TButton", background=[("active", BTN)])
+        st.configure("Title.TLabel", foreground=FG, font=(m, 20))
+        st.configure("Caption.TLabel", background=BG, foreground=TEAL, font=(m, 10))
+        st.configure("Hw.TCheckbutton", background=PANEL, foreground=FG, font=(m, 11),
+                     indicatorbackground=FIELD, indicatorforeground=TEAL)
+        st.map("Hw.TCheckbutton", background=[("active", PANEL)],
+               indicatorbackground=[("selected", GO), ("active", BTN)], indicatorforeground=[("selected", GO_FG)])
+
+    HW = {"TButton": "Hw.TButton", "Go.TButton": "HwGo.TButton", "Stop.TButton": "HwStop.TButton",
+          "Link.TButton": "HwLink.TButton", "Card.TCheckbutton": "Hw.TCheckbutton"}
+
+    def _hs(self, style):
+        """The main window's style name: the hardware one in Console."""
+        return self.HW.get(style, style) if CONSOLE else style
+
+    def _hw(self, parent, text, style="TButton", command=None):
+        """A hardware button. The Go ones get the Console's lit top: a green
+        strip that goes dark while the button is disabled."""
+        if not (CONSOLE and style == "Go.TButton"):
+            return ttk.Button(parent, text=T(text), style=self._hs(style), command=command)
+        return LitButton(parent, T(text), command)
+
+    def _caption(self, parent, text, **pack):
+        if CONSOLE:
+            lbl = ttk.Label(parent, text=text.upper(), style="Caption.TLabel")
+        else:
+            lbl = ttk.Label(parent, text=text, style="Dim.TLabel")
+        lbl.pack(**pack)
+        return lbl
 
     def _size_window(self):
         """Fit the screen: a 768-pixel laptop can't show it all, so the
@@ -210,13 +303,141 @@ class App:
             frame.columnconfigure(0, weight=1)
             frame.rowconfigure(1, weight=1)
 
-        ttk.Label(outer, text="HF CONTACT", style="Title.TLabel").pack(anchor="w", **pad)
+        head = ttk.Frame(outer)
+        head.pack(fill="x", **pad)
+        ttk.Label(head, text="HF CONTACT", style="Title.TLabel").pack(side="left")
+        if CONSOLE:
+            ttk.Button(head, text=T("Settings…"), style="Hw.TButton",
+                       command=self._settings).pack(side="right", pady=(4, 0))
         ttk.Label(outer, text="Echo test and short messages over HF, through your own Mercury modem.",
                   style="Dim.TLabel", wraplength=700, justify="left").pack(anchor="w", **pad)
         self.update_btn = ttk.Button(outer, text="", style="Update.TButton", command=self._update_now)
         self.update_ver = None
 
-        # the station we call
+        # the station we call: a card, or in Console a screen in its case
+        if CONSOLE:
+            self._build_screen(outer, pad)
+        else:
+            self._build_card(outer, pad)
+        self.local_mercury = ("unknown", None)
+        self.station_mercury = None
+        self.ver_kind = None
+
+        # you
+        me = ttk.Frame(outer)
+        me.pack(fill="x", pady=4, **pad)
+        self.call_var, self.grid_var, self.name_var = tk.StringVar(), tk.StringVar(), tk.StringVar()
+        for col, (label, var, width) in enumerate((("Your callsign", self.call_var, 12),
+                                                    ("Grid (optional)", self.grid_var, 8),
+                                                    ("Name (optional)", self.name_var, 14))):
+            f = ttk.Frame(me)
+            f.grid(row=0, column=col, sticky="we", padx=(0, 8))
+            ttk.Label(f, text=label, style="Dim.TLabel").pack(anchor="w")
+            ttk.Entry(f, textvariable=var, width=width,
+                      **({"font": (self.mono, 12)} if CONSOLE else {})).pack(fill="x")
+            me.columnconfigure(col, weight=1 if col == 2 else 0)
+        self.call_var.trace_add("write", lambda *_: self._upper(self.call_var))
+        self.grid_var.trace_add("write", lambda *_: self._upper(self.grid_var))
+
+        # actions
+        acts = ttk.Frame(outer)
+        acts.pack(fill="x", pady=(10, 4), **pad)
+        self.echo_btn = self._hw(acts, "Echo test", "Go.TButton", self._echo)
+        self.echo_btn.pack(side="left")
+        self.check_btn = self._hw(acts, "Check for replies", command=self._check)
+        self.check_btn.pack(side="left", padx=8)
+        self.cancel_btn = self._hw(acts, "Hang up", "Stop.TButton", self._cancel)
+
+        # message
+        self._caption(outer, "Message", anchor="w", pady=(8, 2), **pad)
+        self.msg = tk.Text(outer, height=4, wrap="word", bg=FIELD, fg=FG, insertbackground=FG,
+                           relief="flat", highlightthickness=1, highlightbackground=BORDER,
+                           highlightcolor=TEAL, padx=8, pady=6, font=("TkDefaultFont", 11))
+        self.msg.pack(fill="x", **pad)
+        self.msg.bind("<<Modified>>", self._count)
+        row = ttk.Frame(outer)
+        row.pack(fill="x", pady=(4, 0), **pad)
+        self.count_lbl = ttk.Label(row, text=f"0 / {MAX_MESSAGE}", style="Dim.TLabel")
+        self.count_lbl.pack(side="left")
+        self.send_btn = self._hw(row, "Send message", "Go.TButton", self._send)
+        self.send_btn.pack(side="right")
+        ttk.Label(outer, text="Plain text over amateur radio: no business, no encryption, "
+                              "and anyone can read it.", style="Dim.TLabel", wraplength=700,
+                  justify="left").pack(anchor="w", pady=(2, 0), **pad)
+
+        # your own echo service
+        svc = ttk.Frame(outer, style="Card.TFrame", padding=(10, 6))
+        svc.pack(fill="x", pady=(10, 0), **pad)
+        self.svc_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(svc, text=T("Run an echo service"), variable=self.svc_var,
+                        style=self._hs("Card.TCheckbutton"),
+                        command=self._svc_toggle).pack(anchor="w")
+        self.svc_lbl = ttk.Label(svc, text="", style="CardDim.TLabel", wraplength=690, justify="left")
+        self.svc_lbl.pack(anchor="w", pady=(2, 0))
+        self.svc_warn = ttk.Label(svc, text="", style="CardDim.TLabel", wraplength=690, justify="left")
+        self._svc_show("off")
+
+        # status: a card, or in Console a strip of glass
+        if CONSOLE:
+            st = tk.Frame(outer, bg=GLASS, highlightthickness=1, highlightbackground=GLASS_BORDER,
+                          padx=10, pady=7)
+            st.pack(fill="x", pady=(10, 6), **pad)
+            self.light = tk.Canvas(st, width=14, height=14, bg=GLASS, highlightthickness=0)
+            self.light.pack(side="left")
+            self.dot = self.light.create_oval(2, 2, 12, 12, fill=GRAY, outline="")
+            self.light.pack_configure(anchor="n", pady=(4, 0))
+            words = tk.Frame(st, bg=GLASS)
+            words.pack(side="left", padx=8, fill="x", expand=True)
+            self.status_lbl = tk.Label(words, text="Ready", bg=GLASS, fg=SCREEN_FG, font=(self.mono, 12),
+                                       wraplength=540, justify="left", anchor="w")
+            self.status_lbl.pack(fill="x")
+            self.signal_lbl = tk.Label(words, text="", bg=GLASS, fg=INFO, font=(self.mono, 10), anchor="w")
+            self.signal_lbl.pack(fill="x")
+        else:
+            st = ttk.Frame(outer, style="Card.TFrame", padding=(10, 6))
+            st.pack(fill="x", pady=(10, 6), **pad)
+            self.light = tk.Canvas(st, width=14, height=14, bg=PANEL, highlightthickness=0)
+            self.light.pack(side="left")
+            self.dot = self.light.create_oval(2, 2, 12, 12, fill=GRAY, outline="")
+            self.status_lbl = ttk.Label(st, text="Ready", style="Card.TLabel", wraplength=680, justify="left")
+            self.status_lbl.pack(side="left", padx=8, fill="x", expand=True)
+            self.signal_lbl = ttk.Label(outer, text="", style="Dim.TLabel")
+            self.signal_lbl.pack(anchor="e", padx=14, pady=(0, 4))
+
+        # on a narrow window the text wraps to the window, not off its edge
+        self.controls = outer
+        outer.bind("<Configure>", self._rewrap, add="+")
+
+        # history
+        outer = logs_col
+        hist_head = ttk.Frame(outer)
+        hist_head.pack(fill="x", **pad)
+        self._caption(hist_head, "History", side="left")
+        self.log_btn = ttk.Button(hist_head, text=T("Modem log"), style=self._hs("Link.TButton"),
+                                  command=self._toggle_log)
+        self.log_btn.pack(side="right")
+        ttk.Button(hist_head, text=T("Export ADIF…"), style=self._hs("Link.TButton"),
+                   command=self._export_adif).pack(side="right")
+        # History and the modem log share whatever height is left, with a
+        # handle between them; they shrink to fit instead of pushing the
+        # window off the bottom of the screen
+        self.logs = ttk.Panedwindow(outer, orient="vertical")
+        self.logs.pack(fill="both", expand=True, pady=(2, 0), **pad)
+        self.hist = tk.Text(self.logs, height=6, width=48, wrap="word", bg=FIELD, fg=FG, relief="flat",
+                            highlightthickness=0, padx=8, pady=6, state="disabled", font=("TkDefaultFont", 10))
+        self.logs.add(self.hist, weight=3)
+        for tag, color in (("when", DIM), ("echo", TEAL), ("reply", GREEN), ("sent", ORANGE), ("err", RED),
+                           ("service", TEAL)):
+            self.hist.tag_configure(tag, foreground=color)
+        if CONSOLE:
+            for tag in ("when", "echo", "reply", "sent", "err", "service"):
+                self.hist.tag_configure(tag, font=(self.mono, 10))
+        self.modem_log = tk.Text(self.logs, height=5, width=48, wrap="none", bg=FIELD, fg=DIM, relief="flat",
+                                 highlightthickness=0, padx=8, pady=6, state="disabled",
+                                 font=(self.mono, 9))
+        self.log_shown = False
+
+    def _build_card(self, outer, pad):
         card = ttk.Frame(outer, style="Card.TFrame", padding=10)
         card.pack(fill="x", pady=(10, 6), **pad)
         self.update_anchor = card
@@ -243,96 +464,83 @@ class App:
         self.ver_lbl.pack(anchor="w", padx=(18, 6))
         self.ver_link = ttk.Button(ver, text="Get Mercury \u2192", style="Link.TButton",
                                    command=lambda: webbrowser.open(mv.RELEASES_URL))
-        self.local_mercury = ("unknown", None)
-        self.station_mercury = None
-        self.ver_kind = None
 
-        # you
-        me = ttk.Frame(outer)
-        me.pack(fill="x", pady=4, **pad)
-        self.call_var, self.grid_var, self.name_var = tk.StringVar(), tk.StringVar(), tk.StringVar()
-        for col, (label, var, width) in enumerate((("Your callsign", self.call_var, 12),
-                                                    ("Grid (optional)", self.grid_var, 8),
-                                                    ("Name (optional)", self.name_var, 14))):
-            f = ttk.Frame(me)
-            f.grid(row=0, column=col, sticky="we", padx=(0, 8))
-            ttk.Label(f, text=label, style="Dim.TLabel").pack(anchor="w")
-            ttk.Entry(f, textvariable=var, width=width).pack(fill="x")
-            me.columnconfigure(col, weight=1 if col == 2 else 0)
-        self.call_var.trace_add("write", lambda *_: self._upper(self.call_var))
-        self.grid_var.trace_add("write", lambda *_: self._upper(self.grid_var))
+    def _build_screen(self, outer, pad):
+        """Console: the station on a radio screen. Tags along the top (live
+        state, Mercury check, the link lamp), the call big and the dial
+        frequency beside it, then the station's own words."""
+        m = self.mono
+        bezel = tk.Frame(outer, bg=BEZEL, highlightthickness=1, highlightbackground=BEZEL_BORDER, padx=8, pady=8)
+        bezel.pack(fill="x", pady=(10, 6), **pad)
+        self.update_anchor = bezel
+        scr = tk.Frame(bezel, bg=GLASS, highlightthickness=1, highlightbackground=GLASS_BORDER, padx=16, pady=10)
+        scr.pack(fill="x")
+        tags = tk.Frame(scr, bg=GLASS)
+        tags.pack(fill="x")
+        tk.Label(tags, text="CALLING", bg=GLASS, fg=INFO, font=(m, 10)).pack(side="left", padx=(0, 8))
+        self.live_tag = self._tag(tags, "LIVE ?", "ghost")
+        self.live_tag.pack(side="left", padx=(0, 6))
+        self.ver_tag = self._tag(tags, "MERCURY", "ghost")
+        self.ver_tag.pack(side="left")
+        self.lamp = self._tag(tags, "IDLE", "ghost")
+        self.lamp.pack(side="right")
+        big = tk.Frame(scr, bg=GLASS)
+        big.pack(fill="x", pady=(6, 0))
+        self.station_lbl = tk.Label(big, text="", bg=GLASS, fg=READOUT, font=(m, 34))
+        self.station_lbl.pack(side="left")
+        self.freq_unit = tk.Label(big, text="", bg=GLASS, fg=INFO, font=(m, 11), justify="left")
+        self.freq_unit.pack(side="right", anchor="s", pady=(0, 10), padx=(6, 0))
+        self.freq_lbl = tk.Label(big, text="", bg=GLASS, fg=READOUT, font=(m, 24))
+        self.freq_lbl.pack(side="right", anchor="s", pady=(0, 4))
+        self.live_lbl = tk.Label(scr, text="Checking whether the station is on the air…", bg=GLASS, fg=INFO_HI,
+                                 font=(m, 11), wraplength=640, justify="left", anchor="w")
+        self.live_lbl.pack(fill="x", pady=(2, 0))
+        self.station_info = tk.Label(scr, text="", bg=GLASS, fg=INFO, font=(m, 11), wraplength=640,
+                                     justify="left", anchor="w")
+        self.station_info.pack(fill="x")
+        self.live_state = "unknown"
+        ver = tk.Frame(scr, bg=GLASS)
+        ver.pack(fill="x", pady=(4, 0))
+        self.ver_lbl = tk.Label(ver, text="", bg=GLASS, fg=INFO, font=(m, 11), wraplength=640, justify="left",
+                                anchor="w")
+        self.ver_lbl.pack(fill="x")
+        self.ver_link = tk.Button(ver, text="GET MERCURY \u2192", bg=GLASS, fg=ORANGE, activebackground=GLASS,
+                                  activeforeground=FG, relief="flat", bd=0, highlightthickness=0, cursor="hand2",
+                                  font=(m, 10), command=lambda: webbrowser.open(mv.RELEASES_URL))
 
-        # actions
-        acts = ttk.Frame(outer)
-        acts.pack(fill="x", pady=(10, 4), **pad)
-        self.echo_btn = ttk.Button(acts, text="Echo test", style="Go.TButton", command=self._echo)
-        self.echo_btn.pack(side="left")
-        self.check_btn = ttk.Button(acts, text="Check for replies", command=self._check)
-        self.check_btn.pack(side="left", padx=8)
-        self.cancel_btn = ttk.Button(acts, text="Hang up", style="Stop.TButton", command=self._cancel)
+    def _rewrap(self, event):
+        """Wrap the controls' text to the column's width (never wider than it
+        was built for), so a narrow window doesn't cut lines off."""
+        col = self.controls
+        todo = list(col.winfo_children())
+        while todo:
+            w = todo.pop()
+            todo.extend(w.winfo_children())
+            try:
+                built = getattr(w, "_built_wrap", None) or int(str(w.cget("wraplength")) or 0)
+            except (tk.TclError, ValueError):
+                continue
+            if not built:
+                continue
+            w._built_wrap = built
+            left = w.winfo_rootx() - col.winfo_rootx()
+            w.configure(wraplength=max(160, min(built, event.width - left - 34)))
 
-        # message
-        ttk.Label(outer, text="Message", style="Dim.TLabel").pack(anchor="w", pady=(8, 2), **pad)
-        self.msg = tk.Text(outer, height=4, wrap="word", bg=FIELD, fg=FG, insertbackground=FG,
-                           relief="flat", highlightthickness=1, highlightbackground=BORDER,
-                           highlightcolor=TEAL, padx=8, pady=6, font=("TkDefaultFont", 11))
-        self.msg.pack(fill="x", **pad)
-        self.msg.bind("<<Modified>>", self._count)
-        row = ttk.Frame(outer)
-        row.pack(fill="x", pady=(4, 0), **pad)
-        self.count_lbl = ttk.Label(row, text=f"0 / {MAX_MESSAGE}", style="Dim.TLabel")
-        self.count_lbl.pack(side="left")
-        self.send_btn = ttk.Button(row, text="Send message", style="Go.TButton", command=self._send)
-        self.send_btn.pack(side="right")
-        ttk.Label(outer, text="Plain text over amateur radio: no business, no encryption, "
-                              "and anyone can read it.", style="Dim.TLabel", wraplength=700,
-                  justify="left").pack(anchor="w", pady=(2, 0), **pad)
+    TAGS = {  # Console tags: (text colour, border, fill)
+        "ghost": ("#2C4048", "#18222A", None), "plain": ("#E8F4F8", "#26343D", None),
+        "green": ("#7CE8AC", "#2E7D52", None), "amber": ("#F5C76A", "#6B5320", None),
+        "cyan": ("#8FE6F5", "#2B8FA3", "#08202A"), "red": ("#FF8A8E", "#7A2A2E", None),
+        "rx": ("#9EF0C2", "#33D17A", "#12301F"), "tx": ("#FFFFFF", "#FF8A8E", "#FF4D4D"),
+    }
 
-        # your own echo service
-        svc = ttk.Frame(outer, style="Card.TFrame", padding=(10, 6))
-        svc.pack(fill="x", pady=(10, 0), **pad)
-        self.svc_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(svc, text="Run an echo service", variable=self.svc_var, style="Card.TCheckbutton",
-                        command=self._svc_toggle).pack(anchor="w")
-        self.svc_lbl = ttk.Label(svc, text="", style="CardDim.TLabel", wraplength=690, justify="left")
-        self.svc_lbl.pack(anchor="w", pady=(2, 0))
-        self.svc_warn = ttk.Label(svc, text="", style="CardDim.TLabel", wraplength=690, justify="left")
-        self._svc_show("off")
+    def _tag(self, parent, text, kind):
+        lbl = tk.Label(parent, text=text, font=(self.mono, 10), padx=8, pady=1, highlightthickness=1)
+        self._set_tag(lbl, text, kind)
+        return lbl
 
-        # status
-        st = ttk.Frame(outer, style="Card.TFrame", padding=(10, 6))
-        st.pack(fill="x", pady=(10, 6), **pad)
-        self.light = tk.Canvas(st, width=14, height=14, bg=PANEL, highlightthickness=0)
-        self.light.pack(side="left")
-        self.dot = self.light.create_oval(2, 2, 12, 12, fill=GRAY, outline="")
-        self.status_lbl = ttk.Label(st, text="Ready", style="Card.TLabel", wraplength=680, justify="left")
-        self.status_lbl.pack(side="left", padx=8, fill="x", expand=True)
-        self.signal_lbl = ttk.Label(outer, text="", style="Dim.TLabel")
-        self.signal_lbl.pack(anchor="e", padx=14, pady=(0, 4))
-
-        # history
-        outer = logs_col
-        hist_head = ttk.Frame(outer)
-        hist_head.pack(fill="x", **pad)
-        ttk.Label(hist_head, text="History", style="Dim.TLabel").pack(side="left")
-        self.log_btn = ttk.Button(hist_head, text="Modem log", style="Link.TButton", command=self._toggle_log)
-        self.log_btn.pack(side="right")
-        ttk.Button(hist_head, text="Export ADIF…", style="Link.TButton", command=self._export_adif).pack(side="right")
-        # History and the modem log share whatever height is left, with a
-        # handle between them; they shrink to fit instead of pushing the
-        # window off the bottom of the screen
-        self.logs = ttk.Panedwindow(outer, orient="vertical")
-        self.logs.pack(fill="both", expand=True, pady=(2, 0), **pad)
-        self.hist = tk.Text(self.logs, height=6, width=48, wrap="word", bg=FIELD, fg=FG, relief="flat",
-                            highlightthickness=0, padx=8, pady=6, state="disabled", font=("TkDefaultFont", 10))
-        self.logs.add(self.hist, weight=3)
-        for tag, color in (("when", DIM), ("echo", TEAL), ("reply", GREEN), ("sent", ORANGE), ("err", RED),
-                           ("service", TEAL)):
-            self.hist.tag_configure(tag, foreground=color)
-        self.modem_log = tk.Text(self.logs, height=5, width=48, wrap="none", bg=FIELD, fg=DIM, relief="flat",
-                                 highlightthickness=0, padx=8, pady=6, state="disabled",
-                                 font=("TkFixedFont", 9))
-        self.log_shown = False
+    def _set_tag(self, lbl, text, kind):
+        fg, border, fill = self.TAGS[kind]
+        lbl.configure(text=text, fg=fg, bg=fill or GLASS, highlightbackground=border, highlightcolor=border)
 
     # ------------------------------------------------------------ helpers
 
@@ -352,6 +560,20 @@ class App:
     def _show_station(self):
         st = self.store.settings["station"]
         self.station_lbl.configure(text=st.get("call", "?"))
+        if CONSOLE:
+            # "14.105 MHz USB (dial)" -> 14.105 big, the rest small beside it
+            freq = st.get("freq") or ""
+            mhz = re.match(r"\s*(\d{1,3}\.\d{1,6})\s*(?:MHz)?\s*(.*)$", freq, re.I)
+            if mhz:
+                self.freq_lbl.configure(text=mhz.group(1))
+                self.freq_unit.configure(text="MHz\n" + mhz.group(2).replace("(", "").replace(")", "").upper())
+                note = st.get("note") or ""
+            else:
+                self.freq_lbl.configure(text="")
+                self.freq_unit.configure(text="")
+                note = "  ·  ".join(p for p in (freq, st.get("note")) if p)
+            self.station_info.configure(text=note)
+            return
         parts = [p for p in (st.get("freq"), st.get("note")) if p]
         self.station_info.configure(text="  ·  ".join(parts))
 
@@ -362,6 +584,10 @@ class App:
 
     def _set_light(self, color):
         self.light.itemconfigure(self.dot, fill=color)
+        if CONSOLE:      # the lamp on the screen says it in words too
+            text, kind = {ORANGE: ("CALLING", "amber"), GREEN: ("LINKED", "rx"), TEAL: ("ECHO", "cyan"),
+                          RED: ("FAILED", "red")}.get(color, ("IDLE", "ghost"))
+            self._set_tag(self.lamp, text, kind)
 
     def _add_history(self, kind, text, save=True, qso=None):
         when = datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -399,8 +625,12 @@ class App:
     def _show_live(self, doc):
         state, text = station_status.describe(doc, call=self.store.settings["station"].get("call", "The station"))
         self.live_state = state
-        self.live_light.itemconfigure(self.live_dot, fill={"listening": GREEN, "busy": ORANGE,
-                                                           "off": RED}.get(state, GRAY))
+        if CONSOLE:
+            self._set_tag(self.live_tag, *{"listening": ("ON AIR", "green"), "busy": ("BUSY", "amber"),
+                                           "off": ("OFF AIR", "red")}.get(state, ("LIVE ?", "ghost")))
+        else:
+            self.live_light.itemconfigure(self.live_dot, fill={"listening": GREEN, "busy": ORANGE,
+                                                               "off": RED}.get(state, GRAY))
         self.live_lbl.configure(text=text)
         call = self.store.settings["station"].get("call", "")
         self.station_mercury = mv.station_version(doc) if station_status.belongs_to(doc, call) else None
@@ -417,8 +647,14 @@ class App:
         self.ver_kind = res[0]
         if self.ver_kind != "mismatch":
             self.asked = {k for k in self.asked if k[0] != "mismatch"}
-        self.ver_lbl.configure(text=res[1] if res else "",
-                               foreground={"match": GREEN, "mismatch": ORANGE}.get(self.ver_kind, DIM))
+        color = {"match": GREEN, "mismatch": ORANGE}.get(self.ver_kind, INFO if CONSOLE else DIM)
+        if CONSOLE:
+            self.ver_lbl.configure(text=res[1] if res else "", fg=color)
+            self._set_tag(self.ver_tag, *{"match": ("MERCURY \u2713", "green"),
+                                          "mismatch": ("MERCURY \u2717", "amber")}.get(self.ver_kind,
+                                                                                        ("MERCURY", "ghost")))
+        else:
+            self.ver_lbl.configure(text=res[1] if res else "", foreground=color)
         if self.ver_kind == "mismatch":
             self.ver_link.pack(anchor="w", padx=(12, 0))
         else:
@@ -452,7 +688,7 @@ class App:
         else:
             self.logs.add(self.modem_log, weight=2)
         self.log_shown = not self.log_shown
-        self.log_btn.configure(text="Hide modem log" if self.log_shown else "Modem log")
+        self.log_btn.configure(text=T("Hide modem log" if self.log_shown else "Modem log"))
 
     def _modem_line(self, line):
         self.modem_log.configure(state="normal")
@@ -1196,14 +1432,17 @@ class App:
         ttk.Label(foot, text=f"HF Contact {__version__}", style="Dim.TLabel").pack(side="left")
         ttk.Button(foot, text="Check for updates", style="Update.TButton",
                    command=self.check_update_now).pack(side="left", padx=(10, 0))
-        size_v = tk.StringVar(value=str(s.get("text_size", "normal")).capitalize())
-        ttk.Combobox(foot, textvariable=size_v, values=["Small", "Normal", "Large"], width=8,
-                     state="readonly").pack(side="right")
-        ttk.Label(foot, text="Text size", style="Dim.TLabel").pack(side="right", padx=(0, 6))
+        # Look and Text size on their own row: beside the version they got squeezed
+        looks = ttk.Frame(bar)
+        looks.pack(side="top", fill="x", pady=(8, 0))
+        ttk.Label(looks, text="Look", style="Dim.TLabel").pack(side="left", padx=(0, 6))
         look_v = tk.StringVar(value=themes.get(s.get("theme")).get("label"))
-        ttk.Combobox(foot, textvariable=look_v, values=[lb for _k, lb in themes.CHOICES], width=13,
-                     state="readonly").pack(side="right", padx=(0, 14))
-        ttk.Label(foot, text="Look", style="Dim.TLabel").pack(side="right", padx=(0, 6))
+        ttk.Combobox(looks, textvariable=look_v, values=[lb for _k, lb in themes.CHOICES], width=14,
+                     state="readonly").pack(side="left", padx=(0, 18))
+        ttk.Label(looks, text="Text size", style="Dim.TLabel").pack(side="left", padx=(0, 6))
+        size_v = tk.StringVar(value=str(s.get("text_size", "normal")).capitalize())
+        ttk.Combobox(looks, textvariable=size_v, values=["Small", "Normal", "Large"], width=8,
+                     state="readonly").pack(side="left")
         frm.columnconfigure(1, weight=1)
         win.update_idletasks()
         scroll.fit_to_screen(win, area.body.winfo_reqwidth(), area.needed_height())

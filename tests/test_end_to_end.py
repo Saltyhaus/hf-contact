@@ -109,7 +109,7 @@ class EndToEnd(unittest.TestCase):
             hog.close()
             hog_d.close()
         self.assertFalse(r.linked)
-        self.assertIn("Another program", r.error)
+        self.assertIn("another program is using it", r.error)
 
     def test_6_mercury_not_running(self):
         cfg = {"mycall": "K1ABC", "target": "AG7JC", "host": "127.0.0.1", "port": 18490}

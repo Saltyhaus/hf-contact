@@ -13,8 +13,8 @@ from hf_contact.session import run_session
 air = FakeAir(18800, 18810, snr_a=5.1, snr_b=3.4, bitrate=1150)
 root = tk.Tk(className="hf-contact")
 appmod.set_icon(root)
-root.geometry("560x940+0+0")
 a = appmod.App(root)
+root.geometry("560x940+0+0")          # after the app has fitted itself to the screen
 s = a.store.settings
 s.update(port=18810, status_url="", echo_rules_ok=True, echo_dial="14.105")
 a.call_var.set("AG7JC-5")

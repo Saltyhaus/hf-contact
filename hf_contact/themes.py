@@ -1,5 +1,7 @@
 """
-Looks: AG7JC (charcoal, bone and amber -- the same as OffGrid Comms), Dark,
+Looks: Console (the default: graphite case, dark glass screens and hardware
+buttons -- the same look as OffGrid Comms and HBlinkX), AG7JC (charcoal,
+bone and amber), Dark,
 Night (all red, for night vision), Light, and Classic (the original teal
 and orange). Picked in Settings; applies when HF Contact starts (Settings
 offers to restart it).
@@ -9,6 +11,19 @@ offers to restart it).
 # ACCENT links / the call / echo lines, WARM title / sent lines,
 # BTN buttons, GO the main button (GO_FG its text), STOP hang up.
 THEMES = {
+    # console=True: the call and the status sit on dark glass "screens" in
+    # Share Tech Mono, and the buttons are hardware (capitals, a lit top on
+    # the main ones). GLASS..GHOST are the screen colours; BEZEL its case.
+    "console": dict(label="Console",
+                    BG="#0C0D0F", PANEL="#16181B", FIELD="#101215", FG="#E4E6EA", DIM="#8E949C",
+                    ACCENT="#4FD8F0", WARM="#F5B942", GREEN="#33D17A", RED="#FF4D4D", GRAY="#5C6168",
+                    BORDER="#26292E", BTN="#2A2D32", BTN_ACTIVE="#33373D", BTN_PRESS="#202328",
+                    GO="#1F2923", GO_ACTIVE="#26332B", GO_PRESS="#18201B", GO_FG="#9EF0C2",
+                    STOP="#C2262E", STOP_ACTIVE="#D63A42", STOP_PRESS="#8F1A20", STOP_FG="#FFFFFF",
+                    BEZEL="#1B1E22", BEZEL_BORDER="#2E3238", GLASS="#070A0D", GLASS_BORDER="#1B2630",
+                    READOUT="#C8F6FF", SCREEN_FG="#E8F4F8", INFO="#6F8D99", INFO_HI="#8FE6F5", GHOST="#1E2A31",
+                    TAG_BORDER="#26343D", BTN_EDGE="#363A41", GO_EDGE="#3F5A48",
+                    console=True),
     "ag7jc": dict(label="AG7JC",
                   BG="#121417", PANEL="#1a1d21", FIELD="#0f1114", FG="#F3F1EC", DIM="#9a958b",
                   ACCENT="#F2A93B", WARM="#F2A93B", GREEN="#5cbf73", RED="#ff6b5e", GRAY="#7d7a73",
@@ -41,7 +56,7 @@ THEMES = {
                     GO="#009a9a", GO_ACTIVE="#00b3b3", GO_PRESS="#00797a", GO_FG="#ffffff",
                     STOP="#b71c1c", STOP_ACTIVE="#d32626", STOP_PRESS="#7f1010", STOP_FG="#ffffff"),
 }
-DEFAULT = "ag7jc"
+DEFAULT = "console"
 CHOICES = [(k, t["label"]) for k, t in THEMES.items()]
 
 

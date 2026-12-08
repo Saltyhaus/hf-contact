@@ -1,4 +1,4 @@
-# HF Contact
+# <img src="assets/icon.png" width="44" alt="" align="top"> HF Contact
 
 [![build](https://github.com/Saltyhaus/hf-contact/actions/workflows/build.yml/badge.svg)](https://github.com/Saltyhaus/hf-contact/actions/workflows/build.yml)
 [![release](https://img.shields.io/github/v/release/Saltyhaus/hf-contact)](https://github.com/Saltyhaus/hf-contact/releases/latest)
@@ -6,6 +6,11 @@
 Echo test and short messages to a [Mercury](https://github.com/Rhizomatica/mercury) station, over HF, through your own Mercury modem.
 
 ![HF Contact after an echo test, a message and a reply](docs/screenshot.png)
+
+<img src="docs/screenshot-narrow.png" alt="HF Contact on a small screen, calling AG7JC" width="300" align="right">
+
+The station you call sits on a radio-style screen: its call and dial frequency, whether it's on the air now, whether your Mercury connects to it, and a lamp for the call itself (CALLING, LINKED, ECHO, FAILED). On a small screen everything stacks into one column, like this.
+
 
 You already run Mercury with your radio. HF Contact uses it to call a station and:
 
@@ -18,7 +23,7 @@ By default it calls **AG7JC**. Settings can point it at any station running merc
 
 ## What you need
 
-- **Mercury** running on this computer, set up with your radio's audio and PTT. That's all HF Contact talks to: you **don't** need mercury-connector or anything else on your side. HF Contact doesn't start Mercury for you, so start it first. **Use a Mercury that connects to the station you're calling.** Since 1.9.25 there are two groups that don't connect to each other: 1.9.25 and 1.9.26, and 1.9.20 to 1.9.24 (anything older connects to neither). AG7JC runs **1.9.26**, so use 1.9.25 or newer. The app checks this for you before you call.
+- **Mercury** running on this computer, set up with your radio's audio and PTT. That's all HF Contact talks to: you **don't** need mercury-connector or anything else on your side. HF Contact doesn't start Mercury for you, so start it first. **Use a Mercury that connects to the station you're calling.** Mercury versions connect only within their group: **1.9.27** only to 1.9.27, **1.9.25 and 1.9.26** to each other, and **1.9.20 to 1.9.24** to each other (anything older connects to none of them). AG7JC runs **1.9.26**, so use 1.9.25 or 1.9.26; 1.9.27 doesn't connect to it. The app checks this for you before you call.
 - **Nothing else using Mercury.** It serves one program at a time, and since 1.9.24 it turns the rest away. Close Winlink Express or Pat first, and stop mercury-connector (in [OffGrid Comms](https://github.com/Saltyhaus/offgrid-comms), press **Pause mail**: Mercury and the radio stay on). If Mercury turns HF Contact away, the app says which program has it (on Linux, for programs you started; on Windows it lists the usual ones).
 - **Your radio on the station's frequency.** For AG7JC, that's **14.105 MHz USB (dial)**.
 
@@ -48,8 +53,8 @@ To put it in your app menu with its icon: `./install.sh` (undo with `./install.s
 
 ## Use
 
-1. Check the light under **Calling**. It shows whether the station is on the air right now, from the same live feed as its website. The feed only counts for the station it names, so calling someone else never shows AG7JC's light. With no internet, or for a station without a feed, it just says so, and you can still call.
-   Under it, the app compares your Mercury with the station's: green if they connect, orange if they don't. Mercury versions connect only within their group: **1.9.25 and 1.9.26** connect to each other, **1.9.20 to 1.9.24** to each other, and the two groups don't connect (since 1.9.25 the refusal is logged; before, the calls were simply never answered). AG7JC runs 1.9.26, so you need 1.9.25 or newer to reach it. A version newer than the app knows shows as "not known yet": check Mercury's release notes. It asks the Mercury that's running on this computer, so start Mercury first. With no internet there's no comparison, and you can still call.
+1. Check the screen under **Calling** (a card with a light, in the other looks): **ON AIR** (green), **BUSY** (amber) or **OFF AIR** (red) shows whether the station is on the air right now, from the same live feed as its website. The feed only counts for the station it names, so calling someone else never shows AG7JC's light. With no internet, or for a station without a feed, it just says so, and you can still call.
+   The **MERCURY** tag and the line under it compare your Mercury with the station's: green (✓) if they connect, amber (✗) if they don't. Mercury versions connect only within their group: **1.9.27** only to 1.9.27, **1.9.25 and 1.9.26** to each other, **1.9.20 to 1.9.24** to each other, and the groups don't connect to each other (since 1.9.25 the refusal is logged; before, the calls were simply never answered). AG7JC runs 1.9.26, so you need 1.9.25 or 1.9.26 to reach it. A version newer than the app knows shows as "not known yet": check Mercury's release notes. It asks the Mercury that's running on this computer, so start Mercury first. With no internet there's no comparison, and you can still call.
 2. Enter your callsign. Grid and name are optional.
 3. **Echo test**: it calls, sends a ping, shows the station's report on you, and hangs up.
 4. **Send message**: same, with your text.
@@ -57,11 +62,11 @@ To put it in your app menu with its icon: `./install.sh` (undo with `./install.s
 
 **Hang up** ends a call early. History keeps everything on this computer, and the **Modem log** shows what Mercury reported.
 
-On a wide screen, History and the modem log sit beside the controls and use the window's full height; drag the handle between them to share the space. On a smaller screen the window fits the screen and scrolls instead of cutting off the bottom, and it remembers the size you leave it at. **Settings › Look** picks the colours: AG7JC (charcoal, bone and amber, the same as OffGrid Comms -- the default), Dark, Night (all red, for night vision), Light or Classic (the original teal). **Settings › Text size** (Small, Normal, Large). Both offer to restart the app to apply.
+On a wide screen, History and the modem log sit beside the controls and use the window's full height; drag the handle between them to share the space. On a smaller screen the window fits the screen and scrolls instead of cutting off the bottom, and it remembers the size you leave it at. **Settings › Look** picks the look: **Console** (the default: a graphite case, dark glass screens and hardware buttons, the same look as [OffGrid Comms](https://github.com/Saltyhaus/offgrid-comms) and HBlinkX), AG7JC (charcoal, bone and amber), Dark, Night (all red, for night vision), Light or Classic (the original teal). If you used an earlier version, your saved look stays until you pick another. Console's readouts use [Share Tech Mono](https://fonts.google.com/specimen/Share+Tech+Mono) (SIL Open Font License), which comes with the app and is loaded for it only: nothing is installed on your computer. **Settings › Text size** (Small, Normal, Large). Both offer to restart the app to apply.
 
 <img src="docs/version-mismatch.png" alt="Your Mercury differs from the station's" width="420">
 
-If the station says it's off the air or busy, or your Mercury version doesn't match the station's, the app asks before calling: once. After that the line under **Calling** keeps saying it, with no more pop-ups until something changes. For a station that doesn't publish its version, it shows yours and reminds you that both ends need the same one.
+If the station says it's off the air or busy, or your Mercury version doesn't match the station's, the app asks before calling: once. After that the screen keeps saying it, with no more pop-ups until something changes. For a station that doesn't publish its version, it shows yours and reminds you that both ends need the same one.
 
 Once a day the app checks GitHub for a newer release and, if there is one, shows a line: **HF Contact x.y.z is out -- Update now**. **Settings › Check for updates** asks right away. Update now asks first, then:
 
@@ -124,6 +129,7 @@ Only `call` is required. To give your own station a live light and version check
 ## Good to know
 
 - **Messages are plain text over amateur radio.** Anyone can read them. No business traffic, nothing encrypted.
+- **Mercury 1.9.27 can encrypt its sessions** (`[crypto] mode` in mercury.ini, off unless you turn it on). Amateur traffic has to be readable, so HF Contact asks Mercury for clear sessions, and if a link comes up encrypted anyway (`mode = required`) it hangs up before sending anything and tells you why. The echo service does the same. Leave `mode = off`.
 - **The station limits what it accepts** from callers it doesn't know: 4 KB per message, a few messages and echo pings per call.
 - **The other station may be unattended.** AG7JC listens in an automatic-control segment (FCC §97.221), which is why it's on 14.105.
 
@@ -138,7 +144,7 @@ The station runs [mercury-connector](https://github.com/Rhizomatica/mercury-conn
 
 ## How it talks to Mercury
 
-It uses the same interface as the VARA-style TNC: a text control port (`MYCALL`, `CONNECT`, `DISCONNECT`, plus status lines like `CONNECTED`, `SN`, `BITRATE`, `BUFFER`), and the data port next to it. Messages use mercury-connector's framing:
+It uses the same interface as the VARA-style TNC: a text control port (`MYCALL`, `CONNECT`, `DISCONNECT`, `ENCRYPT OFF`, plus status lines like `CONNECTED`, `ENCRYPTED LINK` / `UNENCRYPTED LINK`, `SN`, `BITRATE`, `BUFFER`), and the data port next to it. Mercury before 1.9.27 answers `ENCRYPT OFF` with `WRONG`, which does no harm. Messages use mercury-connector's framing:
 
 ```
 4-byte little-endian length | filename "\n" | payload
@@ -149,12 +155,20 @@ It uses the same interface as the VARA-style TNC: a text control port (`MYCALL`,
 ## Development
 
 ```
-python3 -m unittest tests.test_session tests.test_mercury_version tests.test_echo_service tests.test_extras
+python3 -m unittest tests.test_session tests.test_mercury_version tests.test_echo_service tests.test_extras tests.test_encryption tests.test_look
 CONNECTOR=/path/to/mercury-connector python3 -m unittest tests.test_end_to_end
 ```
 
-`test_echo_service` has HF Contact call HF Contact: one fake modem runs the echo service, the other calls it the normal way. The end-to-end test runs a real mercury-connector (with `-g`) against the app, over `tests/fake_air.py`: two fake Mercury modems joined by a fake radio path.
+`test_encryption` runs the same fake modems with Mercury 1.9.27's encryption modes. `test_echo_service` has HF Contact call HF Contact: one fake modem runs the echo service, the other calls it the normal way. The end-to-end test runs a real mercury-connector (with `-g`) against the app, over `tests/fake_air.py`: two fake Mercury modems joined by a fake radio path.
+
+The screenshots here come from the real window over that same fake radio path (on Linux, under `xvfb-run`):
+
+```
+SIZE=1280x800 CONNECTOR=/path/to/mercury-connector python3 tests/screens.py out/wide/   # two columns
+CONNECTOR=/path/to/mercury-connector python3 tests/screens.py out/narrow/                # 560x860
+python3 tests/screens_service.py out/service/                                           # the echo service
+```
 
 ## License
 
-GPL-3.0-or-later, same as Mercury and mercury-connector. 73 de AG7JC.
+GPL-3.0-or-later, same as Mercury and mercury-connector. Share Tech Mono (`assets/fonts`) is under the SIL Open Font License 1.1 (`assets/fonts/ShareTechMono-OFL.txt`). 73 de AG7JC.
