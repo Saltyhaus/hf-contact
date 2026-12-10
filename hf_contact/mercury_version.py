@@ -102,11 +102,14 @@ def station_version(doc):
 
 # Which versions connect to each other, from Mercury's own table (README and
 # docs/RELEASE-1.9.27.md): each group connects within itself and to nothing
-# else, and the refusal is logged. 1.9.27 connects only to 1.9.27.
+# else, and the refusal is logged. 1.9.27 connects only to 1.9.27, and 1.9.28
+# refuses 1.9.21-1.9.27 both ways (1.9.28 also can't tell itself from 1.9.20:
+# never pair those two).
 # A version newer than this table: can't say (each release's notes say which
 # versions it connects to). The oldest group gets an exact match only: versions
 # before the carousel that differ often didn't connect in practice.
-GROUPS = [((1, 9, 27), (1, 9, 27)),
+GROUPS = [((1, 9, 28), (1, 9, 28)),
+          ((1, 9, 27), (1, 9, 27)),
           ((1, 9, 25), (1, 9, 26)),
           ((1, 9, 20), (1, 9, 24)),
           ((1, 9, 19), (1, 9, 19)),
@@ -114,7 +117,8 @@ GROUPS = [((1, 9, 27), (1, 9, 27)),
           ((0, 0, 0), (1, 9, 17))]
 OLDEST = len(GROUPS) - 1
 COMPAT_FROM = GROUPS[0][0]            # the newest group's first version
-RULE = ("Mercury versions connect only within their group: 1.9.27 only to 1.9.27, 1.9.25-1.9.26, "
+RULE = ("Mercury versions connect only within their group: 1.9.28 only to 1.9.28, 1.9.27 only to 1.9.27, "
+        "1.9.25-1.9.26, "
         "or 1.9.20-1.9.24 (and older ones mostly only to the same version).")
 
 

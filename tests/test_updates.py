@@ -88,7 +88,7 @@ class Themes(unittest.TestCase):
         keys = set(themes.THEMES["classic"]) - {"label", "TITLE_FONT"}
         for name, t in themes.THEMES.items():
             self.assertTrue(keys <= set(t), name)
-        self.assertEqual(themes.get("nope")["label"], "AG7JC")
+        self.assertEqual(themes.get("nope")["label"], themes.THEMES[themes.DEFAULT]["label"])   # Console since 0.7.0
         self.assertEqual(themes.by_label("Night (red)"), "night")
 
 
